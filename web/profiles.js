@@ -160,7 +160,8 @@
   }
 
   function normalizeCharacter(character) {
-    const list = (Array.isArray(character.list) && character.list.length ? character.list : [create('メイン')]).map(normalize);
+    const kept = (Array.isArray(character.list) ? character.list : []).filter((p) => p && typeof p === 'object');
+    const list = (kept.length ? kept : [create('メイン')]).map(normalize);
     return {
       id: character.id || newId(),
       name: character.name || 'キャラクター',
@@ -196,8 +197,10 @@
       // 読めない保存内容は捨てて作り直す
     }
     let chars;
-    if (saved && Array.isArray(saved.chars) && saved.chars.length) {
-      chars = saved.chars;
+    // 形の壊れた項目 (null など) は捨てる
+    const whole = saved && Array.isArray(saved.chars) ? saved.chars.filter((c) => c && typeof c === 'object') : [];
+    if (whole.length) {
+      chars = whole;
     } else if (saved && Array.isArray(saved.list) && saved.list.length) {
       // キャラクターを分ける前の保存内容は、1 人目のキャラクターにまとめる
       chars = [{ name: 'キャラクター1', jobs: saved.jobs, crit: saved.crit, active: saved.active, list: saved.list }];

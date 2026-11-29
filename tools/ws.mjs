@@ -37,7 +37,12 @@ export function buildWs(root) {
     const head = table[0].map(textOf);
     const tpHead = table[0].find((c) => typeof c !== 'string'); // TP で変わるものの見出し (3 列ぶん)
     const row = table.find((r, i) => i > 0 && r.some((c) => new RegExp(`(${ATTRS})\\d`).test(textOf(c))));
-    if (!row) continue;
+    // 用語辞典の表に値が無い WS は、ws-fix.json の add にある値 (BG-wiki のページから) で作る
+    const added = (fix.add || {})[page.ja];
+    if (!row) {
+      if (added) out.push({ id: page.id, ja: page.ja, en: page.en, skill: page.skill, page: page.page, kind: 'phys', rep: false, sc: [page.skillchain_a, page.skillchain_b, page.skillchain_c].filter(Boolean), ...added });
+      continue;
+    }
     const cells = row.map(textOf);
     const modCell = cells.find((c) => new RegExp(`^(${ATTRS})\\d`).test(c)) || '';
     const hitCell = cells.find((c) => /^×/.test(c)) || '';
@@ -93,6 +98,10 @@ export function buildWs(root) {
           if (!ws[key]) delete ws[key];
         }
       }
+    }
+    if (added) {
+      Object.assign(ws, added);
+      unknown.length = 0;
     }
     if (!ws.ftp) continue;
     if (unknown.length) ws.unknown = unknown;

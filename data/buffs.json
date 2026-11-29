@@ -897,7 +897,8 @@
     "jh": 15
    },
    "url": "https://www.bg-wiki.com/ffxi/Last_Resort",
-   "note": "ヘイストはデスペレートブローの分で、両手武器のときだけ。メインはメリポを 5 段階まで上げた値"
+   "note": "ヘイストはデスペレートブローの分で、両手武器のときだけ。メインはメリポを 5 段階まで上げた値",
+   "two": "jh"
   },
   {
    "id": "hasso",
@@ -925,7 +926,8 @@
     "jh": 10
    },
    "url": "https://wiki.ffo.jp/html/3250.html",
-   "note": "両手武器のときだけ。メインの侍がジョブポイントを使い切っていれば、項目「八双効果アップ」の STR +20 も入る (https://wiki.ffo.jp/html/4235.html)"
+   "note": "両手武器のときだけ。メインの侍がジョブポイントを使い切っていれば、項目「八双効果アップ」の STR +20 も入る (https://wiki.ffo.jp/html/4235.html)",
+   "two": "all"
   },
   {
    "id": "overwhelm",

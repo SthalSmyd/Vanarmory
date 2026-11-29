@@ -62,7 +62,9 @@
   const optionOf = (buff) => buff.options[Math.min(buff.by ? state.levels[buff.by] || 0 : state.buffs[buff.id] || 0, buff.options.length - 1)];
 
   // 選んだものの効果をまとめる。who を渡すと、そのジョブ・サポで使えるアビリティも入れる
-  function buffsFor(who) {
+  // main は、メインの武器。「両手武器のときだけ」の効果 (八双、ラストリゾートのヘイスト) を、片手武器や格闘で外すのに使う
+  const twoHanded = (item) => !!item && (data.combat.skills.find((k) => k.id === item.skill) || {}).kind === 'two';
+  function buffsFor(who, main) {
     const out = { flat: new Map(), atk: 0, ratk: 0, mh: 0, jh: 0, vel: 0, shots: 0, def: 0, eva: 0, ws: 0, wsAll: 0, names: [] };
     const slots = new Map();
     for (const buff of BUFFS) {
@@ -72,6 +74,9 @@
         e = !who ? null : who.job === buff.job ? optionOf(buff) : who.sub === buff.job ? buff.sub : null;
       } else e = optionOf(buff);
       if (!e) continue;
+      // two: 'all' は効果のすべて、'jh' はアビリティのヘイストだけが、両手武器のときだけ
+      const off = !!buff.two && !twoHanded(main);
+      if (off && buff.two === 'all') continue;
       out.names.push(buff.ja);
       for (const [key, value] of Object.entries(e.s || {})) {
         const stat = db.statByKey.get(key);
@@ -92,7 +97,7 @@
       out.atk += e.atk || 0;
       out.ratk += (e.atk || 0) + (e.ratk || 0);
       out.mh += e.mh || 0;
-      out.jh += e.jh || 0;
+      out.jh += off ? 0 : e.jh || 0;
       out.vel += e.vel || 0;
       out.shots += e.shots || 0;
       out.eva += e.eva || 0;

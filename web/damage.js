@@ -102,21 +102,23 @@
   }
 
   // 遠隔の倍率。攻防比 (飛攻 ÷ 防御力) から決まる幅の中の乱数。近接と違い、最後の 1.00〜1.05 は掛からない。
+  // 攻防比 1.1 以上は、下端 = 攻防比 × 20/19 − 3/19、上端 = 攻防比。下端の式は攻防比が 3 を超えると上端を超えるので、上端で切る
+  // (3 を超えると幅が無くなる。切らないと、最小が最大より大きく出てしまう)
   // クリティカルは、上限で切ったあとのダメージを 1.25 倍する (hit のほうで掛ける)。出典: BG-wiki https://www.bg-wiki.com/ffxi/PDIF
   function pdifRanged(ratio, cap) {
     const r = Math.max(0, ratio);
     let low;
     let high;
-    if (r < 0.9) { low = r; high = (r * 10) / 9; } else if (r < 1.1) { low = 1; high = 1; } else { low = Math.min((r * 20) / 19 - 3 / 19, cap); high = Math.min(r, cap); }
+    if (r < 0.9) { low = r; high = (r * 10) / 9; } else if (r < 1.1) { low = 1; high = 1; } else { high = Math.min(r, cap); low = Math.min((r * 20) / 19 - 3 / 19, high); }
     return { min: low, max: high, mean: (low + high) / 2, capped: low >= cap };
   }
 
   // 攻防関数の幅がすべて上限に張り付く攻防比 (これ以上は攻撃力を上げても変わらない)。
   // BG-wiki の「effective ratio cap」(片手 3.625、両手 4.125 など。https://www.bg-wiki.com/ffxi/PDIF)。
   // FF11用語辞典の表の「攻防比上限」は、攻防関数上限 + 0.5 (https://wiki.ffo.jp/html/227.html)。0.5 の根拠は見つかっていない
-  // 近接: 下端 = 攻防比 − 0.375 が上限に届くところ。遠隔: 下端 = 攻防比 × 20/19 − 3/19。
+  // 近接: 下端 = 攻防比 − 0.375 が上限に届くところ。遠隔: 上限は 3 より大きく、そこでは幅が無い (下端 = 上端 = 攻防比) ので、攻防比 = 上限。
   // クリティカルは攻防比も上限も +1 (遠隔は上限のあとに掛ける) なので、同じ値になる
-  const capRatio = (cap, ranged) => (ranged ? (19 * cap + 3) / 20 : cap + 0.375);
+  const capRatio = (cap, ranged) => (ranged ? Math.max(cap, (19 * cap + 3) / 20) : cap + 0.375);
   // 攻防関数の幅の上の端が、上限に当たり始める攻防比。近接: 上の端 = 攻防比 + 0.375。遠隔: 上の端 = 攻防比
   const capStart = (cap, ranged) => (ranged ? cap : cap - 0.375);
 
@@ -430,8 +432,9 @@
   //       FF11用語辞典「属性ウェポンスキル」https://wiki.ffo.jp/html/806.html 、「連携」https://wiki.ffo.jp/html/341.html
   // 魔法 WS の、武器のレベルで決まる基本の値 (アイテムレベル 119 の武器で 201)
   const magicBase = (level, itemLevel) => (itemLevel >= 100 ? 152 + Math.floor((itemLevel - 99) * 2.45) : 5 + Math.floor((Math.max(1, level) - 1) * 1.5));
-  // 系統係数。n が 2 以上の WS (トゥルーフライトなど) は 差 × n、そのほかは 差 ÷ 2 + 8 で 32 まで
-  const dstat = (diff, n) => (n >= 2 ? Math.max(0, diff * n) : clamp(diff / 2 + 8, 0, 32));
+  // 系統係数。n が 1 より大きい WS (トゥルーフライトなどの 2、プライマルレンドの 1.5) は 差 × n、そのほかは 差 ÷ 2 + 8 で 32 まで
+  // (プライマルレンド: FF11用語辞典 https://wiki.ffo.jp/html/15891.html と BG-wiki https://www.bg-wiki.com/ffxi/Primal_Rend が、どちらも (自CHR − 敵INT) × 1.5)
+  const dstat = (diff, n) => (n > 1 ? Math.max(0, diff * n) : clamp(diff / 2 + 8, 0, 32));
   // 魔法の分に掛かる倍率: 魔攻 ÷ 敵の魔防、敵の被魔法ダメージ、WS のダメージ+ (1 段目の分・その WS の分・武器の隠し効果)。
   // レジスト・天候と曜日・属性の相性は入れていない (すべて等倍)
   const magicScale = ({ magicAttack, magicDefense, taken, wsd, bonus, hidden }) => ((100 + (magicAttack || 0)) / (100 + Math.max(-50, magicDefense || 0)))

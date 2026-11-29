@@ -62,11 +62,16 @@
     const skill = first ? handsOf(first.wsBuilt).main.weapon.skill : 0;
     const list = (data.ws || []).filter((w) => w.skill === skill);
     $('ws').replaceChildren(...list.map((w) => el('option', { value: w.id, textContent: w.ja })));
-    if (!list.some((w) => w.id === state.ws)) state.ws = list.length ? list[0].id : 0;
-    $('ws').value = state.ws;
-    const ws = list.find((w) => w.id === state.ws) || null;
+    // 選んだ WS がいまの武器で撃てないとき (遠隔に切り替えた、セットを変えた) は、先頭の WS で計算する。
+    // 選んだ内容 (state.ws) は書き換えない: 元の武器に戻したときに、選んでいた WS に戻るように
+    const ws = list.find((w) => w.id === state.ws) || list[0] || null;
+    $('ws').value = ws ? ws.id : '';
     const notes = [];
     if (ws && ws.unknown) notes.push(`「${ws.unknown.join('、')}」は確かな値が分かっていません` + (ws.unknown.some((u) => !/おおよそ/.test(u)) ? ' (分からない補正は、無いものとして計算します)' : ''));
+    // 比較の組の武器の種類が基準と違うと、その WS は実際には撃てない
+    columns.forEach((c, index) => {
+      if (index && c && ws && handsOf(c.wsBuilt).main.weapon.skill !== skill) notes.push(`${PAIR_NAMES[index]} は、WS 用のセットの武器の種類が基準と違います (実際には撃てない「${ws.ja}」で計算しています)`);
+    });
     if (ws && ws.merit) notes.push('修正項目は、メリットポイントを 5 段階まで上げた値です');
     if (ws && ws.note) notes.push(ws.note);
     if (ws && ws.guess) notes.push(ws.guess);
@@ -119,7 +124,7 @@
         state.sc.level ? { label: '連携', cls: 'sub', value: (c) => number((c.chain / c.seconds) * 60), number: (c) => (c.chain / c.seconds) * 60 } : null,
         { label: 'WS の間隔', value: (c) => `${(Math.round(c.seconds * 10) / 10).toFixed(1)} 秒 (${(Math.round(c.loop.rounds * 10) / 10).toFixed(1)} ${c.auto.h.ranged ? '射' : 'ラウンド'})`, number: (c) => c.seconds, unit: 'x' },
         { label: state.mode === 'ranged' ? '1 射の時間' : '1 ラウンドの時間', value: (c) => (c.auto.h.ranged ? [`${fixed2(c.auto.time)} 秒 `, el('span', { className: 'range', textContent: `スナップショット ${c.auto.snapshot}%` }), capMark(c.auto.snapshot >= 70)] : [`${fixed2(c.auto.time)} 秒 `, el('span', { className: 'range', textContent: `ヘイスト ${Math.round(c.auto.haste * 1000) / 10}%` }), capMark(c.auto.haste >= 0.8)]), number: (c) => c.auto.time, unit: 'x' },
-        { label: '撃つときの TP (平均)', value: (c) => number(c.ws.tp), number: (c) => c.ws.tp },
+        { label: '撃つときの TP (平均)', value: (c) => number(c.loop.tp), number: (c) => c.loop.tp },
         { label: 'WS で得る TP', value: (c) => number(c.ws.tpBack), number: (c) => c.ws.tpBack },
       ]) : el('p', { className: 'problem', textContent: '通常攻撃で TP がたまりません (得 TP が 0 か、命中率が 0 です)' }),
       el('div', { className: 'keys' }, el('span', null, el('i', { className: 'auto' }), '通常攻撃'), el('span', null, el('i'), 'WS'), state.sc.level ? el('span', null, el('i', { className: 'sc' }), '連携') : null));

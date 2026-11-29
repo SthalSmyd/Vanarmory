@@ -222,7 +222,11 @@
         if (again.Columns && again.Status === 'Optimal') best = again;
       }
       const chosen = vars.filter((v) => best.Columns[v.name] && best.Columns[v.name].Primal > 0.5);
-      if (!chosen.length) break;
+      if (!chosen.length) {
+        // 何も足さなくてよい (固定した装備と装備以外の分だけで届いている) か、効く装備が 1 つも無い。固定した装備だけのセットを出す
+        if (!sets.length) sets.push(Object.assign({ equip: Object.assign({}, P.fixed) }, V.totalsOf(P.fixed, P.base, P.allSets)));
+        break;
+      }
       const equip = Object.assign({}, P.fixed);
       for (const entry of entries) {
         const picked = chosen.filter((v) => entry.list.includes(v)).map((v) => v.item);

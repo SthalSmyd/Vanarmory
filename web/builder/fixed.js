@@ -35,8 +35,16 @@
   function applyPins() {
     if (!state.job) return;
     for (const [slot, id] of Object.entries(pinsOf(state.job))) {
-      if (getItem(id) && usable(getItem(id))) state.fixed[slot] = id;
-      else delete pinsOf(state.job)[slot];
+      const item = getItem(id);
+      if (!item || !usable(item)) {
+        delete pinsOf(state.job)[slot];
+        continue;
+      }
+      // 今回だけの固定に、同じ装備 (耳・指) や、同時に持てない組の装備があれば、そちらを外す (手で固定するときと同じ)
+      for (const [other, otherId] of Object.entries(state.fixed)) {
+        if (other !== slot && (otherId === id || (item.only != null && getItem(otherId)?.only === item.only))) delete state.fixed[other];
+      }
+      state.fixed[slot] = id;
     }
   }
   // いまのジョブのいつもの装備を、固定から抜く (ジョブを変える前に呼ぶ)
@@ -56,9 +64,15 @@
   const WEAPONS = ['main', 'sub', 'range', 'ammo'];
   let pinMode = false; // 装備を選ぶ欄で、「いつも固定」を選んでいるか
 
-  function fix(slotId, picked) {
+  // pin: true = いつも固定、false = 今回だけ。省くと、その部位がいつもの装備なら、いつもの装備のまま入れ替える
+  function fix(slotId, picked, pin) {
     // ジョブマントを名前で選んだときは、何も付けていない構成として固定する (あとで項目を選べる)
     const chosen = getItem(picked);
+    // 前のジョブで探した候補が残っているときなど、いまのジョブで装備できないものは固定しない
+    if (!chosen || !usable(chosen)) {
+      $('status').textContent = 'いまのジョブでは装備できないので、固定しませんでした。';
+      return;
+    }
     const capeJob = isCapeName(chosen) ? Number(Object.keys(data.capes.names).find((job) => data.capes.names[job] === chosen.ja)) : 0;
     const id = capeJob ? capeId(capeJob, NO_PICKS()) : picked;
     const keepOpen = !!capeJob;
@@ -69,7 +83,7 @@
     if (only != null) {
       for (const [other, otherId] of Object.entries(state.fixed)) if (other !== slotId && getItem(otherId)?.only === only) setFixed(other, null);
     }
-    setFixed(slotId, id, pinMode);
+    setFixed(slotId, id, pin);
     ui.editing = keepOpen ? slotId : null;
     changed();
   }
@@ -209,7 +223,7 @@
             el('span', null, nameOf(i), el('span', { className: 'sub', textContent: i.desc.replace(/\s+/g, ' ').slice(0, 44) }),
               i.aug ? el('span', { className: 'sub plus', textContent: '＋ ' + i.aug.replace(/\s+/g, ' ').slice(0, 44) }) : null),
             el('span', { className: 'lv' }, i.il ? 'IL' + i.il : 'Lv' + i.lv, window.VanaSearch.wikiLink(i)));
-          li.addEventListener('click', () => fix(slot.id, i.id));
+          li.addEventListener('click', () => fix(slot.id, i.id, pinMode));
           list.append(li);
         }
       };
@@ -239,7 +253,7 @@
         const bare = el('button', { type: 'button', className: 'copy', textContent: '素手にする' });
         bare.addEventListener('click', () => {
           setFixed('sub', null);
-          fix('main', 'bare');
+          fix('main', 'bare', pinMode);
         });
         editor.append(el('div', { className: 'bare-row' }, bare, el('span', { textContent: 'サブも空になる' })));
       }
@@ -303,5 +317,5 @@
     editor.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }
 
-  Object.assign(app, { ACCESSORIES, applyPins, ARMOR, capeEditor, capeRegister, cell, dropPins, fix, isPinned, placeEditor, renderSide, wantedKeys, WEAPONS });
+  Object.assign(app, { ACCESSORIES, applyPins, ARMOR, capeEditor, capeRegister, cell, dropPins, fix, isPinned, placeEditor, renderSide, setFixed, wantedKeys, WEAPONS });
 })(window.VanaBuilder);

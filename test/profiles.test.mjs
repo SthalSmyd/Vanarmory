@@ -210,3 +210,13 @@ test('ほかのタブが保存し直したら、手元の内容を入れ替え�
   assert.equal(calls, 2);
   assert.equal(P.active(mine).ownedOnly, false);
 });
+
+test('保存内容に形の壊れた項目 (null) が混ざっていても開ける', () => {
+  const storage = memory();
+  storage.setItem(P.STORAGE, JSON.stringify({ chars: [null, { name: 'A', list: [null, { name: '設定' }] }] }));
+  const store = P.load(storage, null);
+  assert.equal(store.chars.length, 1);
+  assert.equal(P.character(store).list.length, 1);
+  storage.setItem(P.STORAGE, JSON.stringify({ chars: [null] }));
+  assert.equal(P.load(storage, null).chars.length, 1);
+});

@@ -97,7 +97,28 @@
       if (own.only && !mine) return false;
       return P.allow(range, item, data.contents);
     };
-    const allow = (item) => (item.group === 'cape' || eligible(item)) && inRange(item) && !(state.avoidMinus && hasMinus(item));
+    // 除外と固定は、持っている装備の写し (id が own:番号:…) と元の装備 (id が番号) を、同じ装備として見る。
+    // 見ないと、片方の形で除外・固定したものが、もう片方の形で候補に戻ってくる
+    const excludedOwn = new Set();
+    const excludedPlain = new Set();
+    for (const id of profile().excluded) {
+      const item = getItem(id);
+      if (!item) continue;
+      (String(id).startsWith('own:') ? excludedOwn : excludedPlain).add(baseOf(item));
+    }
+    const fixedItems = Object.values(fixed).filter(Boolean);
+    const sameAsFixed = (item) => {
+      const base = baseOf(item);
+      // 元の装備の形の候補: 写しの形で固定してあれば、同じもの
+      if (!item.owned) return fixedItems.some((f) => f.owned && baseOf(f) === base);
+      // 写しの形の候補: 元の装備の形で固定した数だけ、持っている数から引く (2 個持っていれば、もう 1 個は使える)
+      const spent = fixedItems.filter((f) => !f.owned && baseOf(f) === base).length;
+      if (!spent) return false;
+      const free = own.mine.items.filter((i) => baseOf(i) === base && !fixedItems.includes(i));
+      return free.indexOf(item) >= free.length - spent;
+    };
+    const otherForm = (item) => (item.owned ? excludedPlain : excludedOwn).has(baseOf(item)) || (!!own && sameAsFixed(item));
+    const allow = (item) => (item.group === 'cape' || eligible(item)) && inRange(item) && !(state.avoidMinus && hasMinus(item)) && !otherForm(item);
     // 背: 持っているジョブマントを実物で計算するとき、または持っている装備だけのときは、マントの構成を作らない
     const capePlain = data.items.find((i) => i.ja === data.capes.names[state.job] && !i.rank);
     const realCape = !!own && (own.only || (own.augs && !!capePlain && own.mine.baseIds.has(capePlain.id)));

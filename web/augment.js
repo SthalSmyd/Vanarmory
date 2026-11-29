@@ -10,8 +10,10 @@
   function read(db, text) {
     const pairs = [];
     const unknown = [];
-    for (const s of parse.parseDescription(text || '')) {
-      const stat = db.statByKey.get(s.key);
+    // 区切りに「、」や「,」を打っても読めるようにする (説明文では「、」を含む語を文章として読み飛ばすので、先に空白に直す)
+    for (const s of parse.parseDescription((text || '').replace(/[、，,]/g, ' '))) {
+      // 「HP+5%」のように、同じ名前で単位の違うステータスは、単位の付いた名前 (HP(%)) のほうに足す
+      const stat = db.statByKey.get(s.key + (s.unit === '%' ? '(%)' : '(実数)')) || db.statByKey.get(s.key);
       if (!stat || s.value === null) unknown.push(s.key);
       else pairs.push([stat.i, s.value]);
     }

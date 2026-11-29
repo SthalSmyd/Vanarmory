@@ -15,6 +15,21 @@
     renderFixedSave();
   }
 
+  // いつもの装備はキャラクターごと。ほかの画面 (設定・ダメージ) でキャラクターを切り替えていたら、
+  // 固定に残っている前のキャラクターのいつもの装備を抜いて、いまのキャラクターの分を入れる
+  function syncChara() {
+    if (state.chara && state.chara !== store.activeChar) {
+      const before = store.chars.find((c) => c.id === state.chara);
+      const pins = (before && before.pins && before.pins[state.job]) || {};
+      for (const [slot, id] of Object.entries(pins)) if (state.fixed[slot] === id) delete state.fixed[slot];
+      applyPins();
+    }
+    if (state.chara !== store.activeChar) {
+      state.chara = store.activeChar;
+      persist();
+    }
+  }
+
   // ---- 初期化 ----
 
   function init() {
@@ -61,6 +76,7 @@
     $('chara').addEventListener('change', () => {
       dropPins(); // いつもの装備は、キャラクターごと
       store.activeChar = $('chara').value;
+      state.chara = store.activeChar;
       ui.activePreset = ''; // 保存した条件は、キャラクターごと
       // キャラクターごとに、手入力のオーグメントと、持っている装備が違う
       window.VanaAugment.apply(db, P.character(store).augments, P.character(store).unity);
@@ -143,11 +159,13 @@
         () => ($('status').textContent = 'コピーできませんでした。'));
     });
 
+    syncChara();
     render();
     // ほかのタブ (設定の画面など) で変えた内容を取り込む
     P.watch(window, localStorage, store, () => {
       window.VanaAugment.apply(db, P.character(store).augments, P.character(store).unity);
       ownedReset();
+      syncChara();
       render();
     });
     $('cards').append(el('p', { className: 'empty', textContent: 'ジョブと目標を選んで「セットを探す」を押すと、目標を満たす装備セットの候補を並べます。' }));

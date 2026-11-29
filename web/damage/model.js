@@ -29,10 +29,12 @@
   //       BG-wiki の Relic / Empyrean / Mythic / Prime Aftermath と、各武器 (Level 119 III) のページ
   const ERGON = new Set(['エピオラトリー', 'イドリス']); // アフターマスはミシックと同じ形だが、WS の隠し効果は無い
   function weaponEffects(item, level) {
-    const none = { family: null, flat: [], scale: 1, first: 0, twice: 0, thrice: 0, limit: 0, hidden: 0, chain: 0, notes: [] };
-    if (!item || item.group !== 'ultimate') return none;
+    // atk・ratk は攻撃力・飛攻の + %、jh はアビリティのヘイスト (支援・アビリティの分と同じ枠に足す)
+    const none = { family: null, flat: [], atk: 0, ratk: 0, jh: 0, scale: 1, first: 0, twice: 0, thrice: 0, limit: 0, hidden: 0, chain: 0, notes: [] };
+    if (!item) return none;
     const keys = [...item.m.keys()].map((i) => data.stats[i].k).filter((k) => k.startsWith('アフターマス'));
-    if (!keys.length) return none;
+    // プライムウェポンは、強化の段階を別の装備として持つ (group は空)。そのほかは、強化した状態 (group が ultimate) のときだけ
+    if (!keys.length || (item.group !== 'ultimate' && !keys.some((k) => /物理ダメージ上限/.test(k)))) return none;
     const has = (re) => keys.some((k) => re.test(k));
     const out = Object.assign({}, none, { flat: [], notes: [] });
     out.family = has(/飛命\+\/飛攻\+\/時々/) ? 'mythic-ranged' : has(/時々[23]倍撃$/) ? 'empyrean' : has(/時々2(-3)?回攻撃/) ? 'mythic' : has(/連携ボーナス|究極連携/) ? 'aeonic' : has(/物理ダメージ上限/) ? 'prime' : 'relic';
@@ -42,21 +44,44 @@
     if (out.family === 'relic') { out.first = 0.13 * 2; out.notes.push('レリックウェポン: 13% で 3 倍撃 (近接はメインの 1 発目だけ。WS には乗らない)'); }
     if (!level) return out;
     if (out.family === 'relic') {
-      // 「アフターマス:命中+15」のように、値が書いてあるものをそのまま足す
+      // 「アフターマス:命中+15」のように、値が書いてあるものを足す。「アフターマス(ペット含む):攻+10%」(ガトラー) も同じ。
+      // 「攻+5%」「飛攻+10%」は攻撃力の割合 (支援の 攻 + % と同じ枠)、「ヘイスト+10%」(アポカリプス) はアビリティのヘイストの枠
+      // (BG-wiki の各武器 Level 119 III のページ。アポカリプスは「10% Job Ability Haste」)
+      const shown = [];
       for (const [i, value] of item.m) {
-        const key = data.stats[i].k;
-        const target = key.startsWith('アフターマス:') && db.statByKey.get(key.slice('アフターマス:'.length));
-        if (target && typeof value === 'number') out.flat.push([target.i, value]);
+        const stat = data.stats[i];
+        const found = /^アフターマス(?:\(ペット含む\))?:(.+)$/.exec(stat.k);
+        if (!found || typeof value !== 'number') continue;
+        const name = found[1] === 'クリティカルダメージ' ? 'クリティカルヒットダメージ' : found[1];
+        const percent = stat.u === '%';
+        if (percent && name === '攻') out.atk += value;
+        else if (percent && name === '飛攻') out.ratk += value;
+        else if (name === 'ヘイスト') out.jh += value;
+        else {
+          const target = db.statByKey.get(name);
+          if (!target) continue;
+          out.flat.push([target.i, value]);
+        }
+        shown.push(`${name}${value < 0 ? '' : '+'}${value}${percent ? '%' : ''}` + (name === 'ヘイスト' ? ' (アビリティの枠)' : ''));
       }
-      out.notes.push('アフターマス: ' + out.flat.map(([i, v]) => `${data.stats[i].k}+${v}`).join(' '));
+      out.notes.push('アフターマス: ' + shown.join(' '));
     } else if (out.family === 'empyrean') {
       const rate = [0.3, 0.4, 0.5][level - 1];
       const times = has(/時々3倍撃/) ? 3 : 2;
       out.scale = 1 + rate * (times - 1);
       out.notes.push(`アフターマス Lv${level}: 通常攻撃が ${rate * 100}% で ${times} 倍撃 (WS には乗らない)`);
     } else if (out.family === 'mythic') {
-      if (level === 1) { out.flat.push([db.statByKey.get('命中').i, 30]); out.notes.push('アフターマス Lv1: 命中+30 (TP 1000 で撃ったときの値。TP 1999 で +49)'); }
-      if (level === 2) { out.flat.push([db.statByKey.get('攻').i, 40]); out.notes.push('アフターマス Lv2: 攻+40 (TP 2000 で撃ったときの値。TP 2999 で +99)'); }
+      // 「アフターマス:魔命+/命中+/時々2-3回攻撃」の並びが、左から Lv1・Lv2・Lv3 の効果 (武器ごとに違う)。
+      // 命中+・魔命+ は 30〜49、攻+ は 40〜99 (その段階の中で、撃ったときの TP に比例)。魔命・魔攻は、物理の計算に関係しない
+      if (level < 3) {
+        const order = (keys.find((k) => k.includes('/')) || '').replace(/^アフターマス[^:]*:/, '').split('/').map((name) => name.replace(/\+$/, ''));
+        const name = order[level - 1] || '';
+        const value = name === '攻' ? 40 : 30;
+        if (name === '命中' || name === '攻') {
+          out.flat.push([db.statByKey.get(name).i, value]);
+          out.notes.push(`アフターマス Lv${level}: ${name}+${value} (TP ${level}000 で撃ったときの値。TP ${level}999 で +${name === '攻' ? 99 : 49})`);
+        } else out.notes.push(`アフターマス Lv${level}: ${name}+ (物理の計算に関係しないので、入れていません)`);
+      }
       if (level === 3) {
         if (has(/時々2-3回攻撃/)) { out.twice = 40; out.thrice = 20; } else out.twice = 60;
         out.notes.push(`アフターマス Lv3: 時々 2 回攻撃 ${out.twice}%` + (out.thrice ? `、3 回攻撃 ${out.thrice}%` : '') + ' (WS の 1 段目にも乗る)');
@@ -73,10 +98,13 @@
       out.chain = [3, 5, 10][level - 1];
       out.notes.push(`アフターマス Lv${level}: 連携ボーナス+${out.chain}%`);
     } else if (out.family === 'prime') {
-      // 段階ごとに TP 1000〜3000 で 2〜8%、4〜10%、6〜12%。武器に書いてある値を、TP 3000 のときの値として読む
-      const top = [...item.m].reduce((v, [i, value]) => (/^アフターマス.*物理ダメージ上限$/.test(data.stats[i].k) && typeof value === 'number' ? value : v), 0);
-      out.limit = top ? Math.max(0, top - 3 * (3 - level)) : 0;
-      out.notes.push(top ? `アフターマス Lv${level}: 物理ダメージ上限+${out.limit}%` : 'アフターマスの物理ダメージ上限+ の値が分からないため、入れていません');
+      // 物理ダメージ上限+ は、武器の強化の段階で決まり、撃ったときの TP 1000〜3000 に比例して上がる:
+      // 第 3 段階 2〜8%、第 4 段階 4〜10%、第 5 段階 6〜12% (BG-wiki https://www.bg-wiki.com/ffxi/Aftermath 。武器の説明文には値が無い)。
+      // Lv1・2・3 は、TP 1000・2000・3000 で撃ったときの値。段階は、データの prime (tools/build-data.mjs が入手元の資料から付ける)
+      const stage = item.prime || 0;
+      const top = { 3: 8, 4: 10, 5: 12 }[stage] || 0;
+      out.limit = top ? top - 3 * (3 - level) : 0;
+      out.notes.push(top ? `アフターマス Lv${level}: 物理ダメージ上限+${out.limit}% (第 ${stage} 段階。TP ${level}000 で撃ったときの値)` : 'アフターマスの物理ダメージ上限+ は、武器の段階が分からないため、入れていません');
     }
     return out;
   }
@@ -90,7 +118,11 @@
     }
     equip = S.withBare(equip);
     const effects = weaponEffects(state.mode === 'ranged' ? equip.range : equip.main, Number(state.aftermath) || 0);
-    const buffs = buffsFor(who);
+    const buffs = buffsFor(who, equip.main);
+    // 武器のアフターマスの、攻撃力の + % とアビリティのヘイストは、支援・アビリティの分と同じ枠に足す
+    buffs.atk += effects.atk;
+    buffs.ratk += effects.ratk;
+    buffs.jh += effects.jh;
     const person = Object.assign({}, who, { manual: [...state.manual.map((m) => [db.statByKey.get(m.k).i, Number(m.v) || 0]), ...effects.flat, ...buffs.flat] });
     const set = Object.assign({ equip }, totalsOf(equip, S.outsideFor(person).base, data.sets));
     return { set, context: S.contextFor(person), who: person, name: source.name, effects, buffs };

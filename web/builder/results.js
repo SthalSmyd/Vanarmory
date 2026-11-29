@@ -4,7 +4,7 @@
 
   const {
     $, attackTiles, beyond, capeEditor, capeRegister, capOf, cell, changed, data, db, directionOf, el, fix, makeCape, manualField, nameOf, P, profile,
-    renderCompare, saveBoxFor, shortName, showValue, signed, SLOTS, state, statSheet, statsPanel, store, toggleCompare, TP_KINDS, tpBoxes,
+    renderCompare, saveBoxFor, setFixed, shortName, showValue, signed, SLOTS, state, statSheet, statsPanel, store, toggleCompare, TP_KINDS, tpBoxes,
     tpValues, ui, valueAt } = app;
 
   // 候補を、部位と装備名の文字にする (「テキストでコピー」)
@@ -195,7 +195,7 @@
         if (req.fixed[slot.id]) {
           const release = el('button', { type: 'button', className: 'plain', textContent: '固定を解除' });
           release.addEventListener('click', () => {
-            delete state.fixed[slot.id];
+            setFixed(slot.id, null);
             changed();
           });
           acts.append(release);

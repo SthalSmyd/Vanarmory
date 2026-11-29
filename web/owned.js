@@ -108,11 +108,15 @@
   }
 
   // 元の装備の性能に、オーグメント (ゲーム内の表記) を上乗せしたものを返す。知らない名前は unknown に足す
-  function boosted(db, plain, text, unknown) {
+  // texts は、オーグメントの項目の並び (文字 1 つでもよい)。1 項目ずつ読む: つないで読むと、「ペット:命中+20」の
+  // 「ペット:」が、後ろの項目 (本人の 命中+20 など) にまで掛かってしまう
+  function boosted(db, plain, texts, unknown) {
     const m = new Map(plain.plainM || plain.m);
-    const parsed = A.read(db, text);
-    for (const [i, value] of parsed.pairs) m.set(i, (m.get(i) || 0) + value);
-    for (const k of parsed.unknown) unknown.add(k);
+    for (const text of [].concat(texts)) {
+      const parsed = A.read(db, text);
+      for (const [i, value] of parsed.pairs) m.set(i, (m.get(i) || 0) + value);
+      for (const k of parsed.unknown) unknown.add(k);
+    }
     // 「被物理ダメージ(被ダメージ込み)」のような合算を作り直す
     for (const d of db.data.derived || []) {
       const parts = d.parts.map((p) => m.get(db.statByKey.get(p).i)).filter((v) => typeof v === 'number');
@@ -130,7 +134,7 @@
     const rankLabel = o.path ? ` R${o.rank} ${o.path}` : '';
     const own = { plain: '', owned: true, base: o.id };
     if (o.augs) {
-      const m = boosted(db, plain, o.augs.map(rename).join(' '), out.unknown);
+      const m = boosted(db, plain, o.augs.map(rename), out.unknown);
       return Object.assign({}, plain, own, { m, rank: '所持' + rankLabel, aug: o.augs.join(' '), manual: '', manualKey: null });
     }
     let source = plain;

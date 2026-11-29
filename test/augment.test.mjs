@@ -46,3 +46,14 @@ test('装備のデータに無い名前は、知らせるために返す', () =>
   assert.deepEqual(A.read(db, 'STR+8 なぞの値+3').unknown, ['なぞの値']);
   assert.deepEqual(A.read(db, 'STR+8').pairs, [[0, 8]]);
 });
+
+test('手入力は「、」や「,」で区切ってもよい。% の付いた値は、% のステータスに足す', () => {
+  const db = prepare({
+    stats: [{ k: '命中', n: 1, num: 1, neg: 0, u: '' }, { k: '攻', n: 1, num: 1, neg: 0, u: '' }, { k: 'HP', n: 2, num: 1, neg: 0, u: '' }, { k: 'HP(%)', n: 1, num: 1, neg: 0, u: '%' }, { k: 'ヘイスト', n: 1, num: 1, neg: 0, u: '%' }],
+    items: [],
+  });
+  const i = (k) => db.statByKey.get(k).i;
+  assert.deepEqual(A.read(db, '命中+12、攻+12'), { pairs: [[i('命中'), 12], [i('攻'), 12]], unknown: [] });
+  assert.deepEqual(A.read(db, '命中+12, 攻+12').pairs, [[i('命中'), 12], [i('攻'), 12]]);
+  assert.deepEqual(A.read(db, 'HP+5% HP+50 ヘイスト+3%').pairs, [[i('HP(%)'), 5], [i('HP'), 50], [i('ヘイスト'), 3]]);
+});

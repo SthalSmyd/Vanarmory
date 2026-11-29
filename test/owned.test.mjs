@@ -153,3 +153,15 @@ test('ユニティランクで変わる値: 最小・中間・最大を選べる
   A.apply(db, {});
   assert.equal(str(blade), 15);
 });
+
+test('オーグメントは 1 項目ずつ読む (「ペット:」を、後ろの本人の項目に引きずらない)', () => {
+  const db = prepare({
+    stats: [{ k: '命中', n: 1, num: 1, neg: 0, u: '' }, { k: 'ペット:命中', n: 1, num: 1, neg: 0, u: '' }, { k: '攻', n: 1, num: 1, neg: 0, u: '' }],
+    items: [{ id: 40, ja: '背D', en: 'D', lv: 99, il: 0, su: 0, slots: 1 << 15, jobs: 2, skill: 0, desc: '', aug: '', rank: '', s: [] }],
+  });
+  const mine = O.build(db, O.read(file([{ id: 40, n: 1, ext: 'aa', augs: ['ペット:命中+20', '命中+15', '攻+10'] }])), {});
+  const m = mine.items[0].m;
+  assert.equal(m.get(db.statByKey.get('ペット:命中').i), 20);
+  assert.equal(m.get(db.statByKey.get('命中').i), 15);
+  assert.equal(m.get(db.statByKey.get('攻').i), 10);
+});

@@ -29,9 +29,10 @@
     }
     equip = withBare(equip);
     // 保存したときのジョブ・サポ・食事で、いまの育成とオーグメントを使って計算し直す
-    const base = outsideFor(saved.who).base;
+    const who = whoOf(saved.who);
+    const base = outsideFor(who).base;
     const set = Object.assign({ equip }, window.VanaSolver.totalsOf(equip, base, data.sets));
-    return { key, label: saved.name, set, context: contextFor(saved.who), base, who: saved.who, saved };
+    return { key, label: saved.name, set, context: contextFor(who), base, who, saved };
   }
 
   const whoText = (who) => {
@@ -40,18 +41,25 @@
     return `${job ? job.ja : '?'} 99` + (sub ? ` / ${sub.ja} ${who.subLevel}` : '') + (who.food ? `・${who.food}` : '・食事なし');
   };
 
+  // セットが持つ条件は、ジョブ・サポ・食事・装備以外の入切だけ。「＋ 支援など」で足した値は、探すときの条件なので入れない
+  // (以前は入れていたので、読むときにも外す)
+  const whoOf = (who) => {
+    const copy = JSON.parse(JSON.stringify(who));
+    delete copy.manual;
+    return copy;
+  };
   function saveSet(name, who, equipItems) {
     const equip = {};
     for (const [slot, item] of Object.entries(equipItems)) if (item) equip[slot] = item.id;
     const id = 's' + P.newId();
-    savedSets().push({ id, name, who: JSON.parse(JSON.stringify(who)), equip });
+    savedSets().push({ id, name, who: whoOf(who), equip });
     return id;
   }
   // いまあるセットの中身を入れ替える (名前と id はそのまま)
   function overwriteSet(saved, who, equipItems) {
     const equip = {};
     for (const [slot, item] of Object.entries(equipItems)) if (item) equip[slot] = item.id;
-    saved.who = JSON.parse(JSON.stringify(who));
+    saved.who = whoOf(who);
     saved.equip = equip;
   }
 
@@ -334,7 +342,13 @@
         dropPins();
         const fixed = {};
         for (const [slot, id] of Object.entries(saved.equip)) if ((!slots || slots.includes(slot)) && getItem(id)) fixed[slot] = id;
-        Object.assign(state, { job: saved.who.job, sub: saved.who.sub, subLevel: saved.who.subLevel, food: saved.who.food, innate: Object.assign({}, saved.who.innate), fixed, loadedSet: saved.id });
+        // サポのレベルは、保存したときの値が、いまの育成から決まる値と同じなら、自動 (空) のままにする。
+        // 数値で入れると、あとでジョブやマスターレベルを変えても、その値のまま残ってしまう
+        const auto = P.supportLevel(P.jobSetting(P.character(store), saved.who.job).ml, data.innate.support);
+        const subLevel = saved.who.subLevel === auto ? null : saved.who.subLevel;
+        // 同点のときの型は、ジョブを選び直したときと同じく、設定でそのジョブに決めた型に戻す
+        const tieType = saved.who.job === state.job ? state.tieType : '';
+        Object.assign(state, { job: saved.who.job, sub: saved.who.sub, subLevel, tieType, food: saved.who.food, innate: Object.assign({}, saved.who.innate), fixed, loadedSet: saved.id });
         applyPins();
         ui.editing = null;
         loading = null;
@@ -361,7 +375,7 @@
     box.append(saveBoxFor({
       who: currentWho(), equip,
       // 保存したセットを、次の上書きの「読み込み元」にする
-      done: (id, text) => { ui.savingFixed = false; state.loadedSet = id; changed(); renderFixedSave(); $('status').textContent = text; },
+      done: (id, text) => { ui.savingFixed = false; state.loadedSet = id; changed(); renderFixedSave(); renderCompare(); $('status').textContent = text; },
       cancel: () => { ui.savingFixed = false; renderFixedSave(); },
     }));
   }

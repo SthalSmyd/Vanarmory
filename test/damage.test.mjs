@@ -285,3 +285,19 @@ test('特性「WSダメージアップ」: 竜騎士だけ。メインは +21%�
   assert.equal(D.wsTrait(12, 14, 44), 0);
   assert.equal(D.wsTrait(12, 8, 49), 0);
 });
+
+test('遠隔の攻防関数は、攻防比が 3 を超えても、下端が上端を超えない', () => {
+  for (const r of [2.9, 3, 3.1, 3.2, 3.4, 3.5, 4]) {
+    const p = D.pdifRanged(r, 3.5);
+    assert.ok(p.min <= p.max, `攻防比 ${r}: ${p.min} 〜 ${p.max}`);
+  }
+  near(D.pdifRanged(3.4, 3.5).min, 3.4);
+  // 上限の手前では幅が無いので、すべて上限になるのは、攻防比が上限に届いたとき
+  assert.equal(D.capRatio(3.25, true), 3.25);
+  assert.equal(D.capRatio(3.5, true), 3.5);
+});
+
+test('系統係数: 倍率が 1.5 の WS (プライマルレンド) も、差 × 倍率', () => {
+  assert.equal(D.dstat(60, 1.5), 90);
+  assert.equal(D.dstat(-10, 1.5), 0);
+});

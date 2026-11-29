@@ -198,7 +198,7 @@
     const who = source && source.who;
     const usable = BUFFS.filter((b) => b.group === 'アビリティ').map((b) => [b, !who ? null : who.job === b.job ? b.options[0] : who.sub === b.job ? b.sub : null]).filter(([, e]) => e);
     // 入れたものの効果の合計 (基準のセットのジョブ・サポで)
-    const sum = buffsFor(who);
+    const sum = buffsFor(who, source && S.getItem(source.equip.main));
     const pct = (v) => Math.round(v * 100) / 100;
     const parts = [
       ...[...sum.flat].map(([i, v]) => `${data.stats[i].k} +${pct(v)}`),

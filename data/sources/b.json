@@ -1900,6 +1900,34 @@
      "tier": 2,
      "from": "Limbus Weapons",
      "id": 26503
+    },
+    {
+     "en": "Alabaster Earring",
+     "ja": "アスプロピアス",
+     "tier": 0,
+     "from": "Limbus Accessories",
+     "id": 26119
+    },
+    {
+     "en": "Murky Ring",
+     "ja": "メランリング",
+     "tier": 0,
+     "from": "Limbus Accessories",
+     "id": 26234
+    },
+    {
+     "en": "Alabaster Mantle",
+     "ja": "アスプロマント",
+     "tier": 0,
+     "from": "Limbus Accessories",
+     "id": 26275
+    },
+    {
+     "en": "Murky Mantle",
+     "ja": "メランマント",
+     "tier": 0,
+     "from": "Limbus Accessories",
+     "id": 26276
     }
    ]
   },

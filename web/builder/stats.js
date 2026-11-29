@@ -52,6 +52,7 @@
   // 切り捨てで足りなくならないように、端数の分 (命中は 1.75、格闘の攻撃は 0.75) を多めに求める
   function totalTarget(stat, goal) {
     const { flat, ranged, field } = stat.total;
+    if (!state.job) return { error: `「${stat.k}」の目標は、ジョブを選ぶと使えます。` };
     const equip = fixedEquip();
     const who = currentWho();
     const set = Object.assign({ equip }, window.VanaSolver.totalsOf(equip, outsideFor(who).base, data.sets));

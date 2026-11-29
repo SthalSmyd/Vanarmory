@@ -182,9 +182,13 @@ function build() {
     // 元の装備に続けて、強化した状態を並べる
     parsed.set(item.id, { item, desc, augment: null, list });
     const entry = augmentOf(augments, item);
+    // ランクを選べない系統 (family が無いもの) では、上限より下のランクの状態に low の印を付ける。
+    // 自動の候補には上限の状態だけを出し、下のランクは、持っている実物に合わせるときと、固定するときだけ使う
+    const topRank = Math.max(0, ...(entry?.variants ?? []).map((v) => v.rank || 0));
     for (const variant of entry?.variants ?? []) {
       unusedAugments.delete(item.ja);
-      parsed.set(`${item.id}#${variant.label}`, { item, desc, augment: { ...variant, group: entry.group }, list: [...list, ...parseDescription(variant.text)] });
+      const low = variant.low || (!entry.family && (variant.rank || 0) < topRank);
+      parsed.set(`${item.id}#${variant.label}`, { item, desc, augment: { ...variant, group: entry.group, low }, list: [...list, ...parseDescription(variant.text)] });
     }
   }
   const keyOf = (s) => {
@@ -445,6 +449,14 @@ function build() {
   const usedSources = new Set(rows.map((row) => row.source).concat(contentConfig.ignore ?? []));
   // 行の定義が無いコンテンツは、「そのほか」に入・切だけの行として足す
   for (const [id, info] of sourceLabels) if (!usedSources.has(id)) rows.push({ id, group: 'そのほか', label: info.label ?? id, source: id });
+  // プライムウェポンの強化の段階 (アフターマスの値が段階で決まる)。武器には入手先を付けないので、ここで別に持たせる
+  const byId = new Map(out.map((item) => [item.id, item]));
+  for (const list of sourceItems.values()) {
+    for (const entry of list) {
+      const stage = /^Prime Weapon stage (\d)$/.exec(entry.from ?? '');
+      if (stage && byId.has(entry.id)) byId.get(entry.id).prime = Number(stage[1]);
+    }
+  }
   const contents = [];
   for (const row of rows) {
     const filter = row.from ? new RegExp(row.from) : null;
