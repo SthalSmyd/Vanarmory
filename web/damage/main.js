@@ -6,8 +6,18 @@
 
   function init() {
     $('meta').textContent = `装備 ${data.items.length} 件 / データ ${data.generated}`;
-    $('chara').replaceChildren(...store.chars.map((c) => el('option', { value: c.id, textContent: c.name })));
-    $('chara').value = store.activeChar;
+    const charaOptions = () => {
+      $('chara').replaceChildren(...store.chars.map((c) => el('option', { value: c.id, textContent: c.name })));
+      $('chara').value = store.activeChar;
+    };
+    charaOptions();
+    // ほかのタブ (設定の画面など) で変えた内容を取り込む
+    P.watch(window, localStorage, store, () => {
+      window.VanaAugment.apply(db, P.character(store).augments, P.character(store).unity);
+      S.ownedReset();
+      charaOptions();
+      render();
+    });
     $('chara').addEventListener('change', () => {
       store.activeChar = $('chara').value;
       P.save(localStorage, store);

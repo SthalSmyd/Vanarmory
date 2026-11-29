@@ -156,6 +156,8 @@
       if (field && field.matches('input, select')) field.dispatchEvent(new Event('change', { bubbles: true }));
     });
     render();
+    // ほかのタブ (セットを組む画面など) で保存した内容を取り込む
+    P.watch(window, localStorage, store, render);
   }
 
   init();

@@ -174,3 +174,39 @@ test('デュナミス〔D〕の首装備は、オーグメントを付けた状�
   p.contents.dynamis_neck = { on: true, tier: 0 };
   assert.equal(P.allow(p, { id: '1#R20', group: 'neck', rank: 'R20', src: [[0, 1, 0]] }, neck), false);
 });
+
+test('ほかのタブが保存し直したら、手元の内容を入れ替える (古い内容で巻き戻さない)', () => {
+  const map = new Map();
+  const storage = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, v) };
+  const handlers = {};
+  const win = { addEventListener: (type, fn) => { handlers[type] = fn; } };
+  const mine = P.load(storage, null);
+  P.save(storage, mine);
+  let calls = 0;
+  P.watch(win, storage, mine, () => calls++);
+  // 自分の保存と同じ内容なら、何もしない
+  handlers.storage({ key: P.STORAGE });
+  assert.equal(calls, 0);
+  // ほかのタブが、チェックを入れて保存した
+  const other = P.load(storage, null);
+  P.active(other).ownedOnly = true;
+  P.save(storage, other);
+  handlers.storage({ key: 'ほかのキー' });
+  assert.equal(calls, 0);
+  handlers.storage({ key: P.STORAGE });
+  assert.equal(calls, 1);
+  assert.equal(P.active(mine).ownedOnly, true);
+  // 手元で別のことを変えて保存しても、ほかのタブの変更は残る
+  P.character(mine).name = '変えた';
+  P.save(storage, mine);
+  assert.equal(P.active(P.load(storage, null)).ownedOnly, true);
+  // 「戻る」で前の画面がそのまま出てきたときも、入れ替える
+  const third = P.load(storage, null);
+  P.active(third).ownedOnly = false;
+  P.save(storage, third);
+  handlers.pageshow({ persisted: false });
+  assert.equal(calls, 1);
+  handlers.pageshow({ persisted: true });
+  assert.equal(calls, 2);
+  assert.equal(P.active(mine).ownedOnly, false);
+});

@@ -144,6 +144,12 @@
     });
 
     render();
+    // ほかのタブ (設定の画面など) で変えた内容を取り込む
+    P.watch(window, localStorage, store, () => {
+      window.VanaAugment.apply(db, P.character(store).augments, P.character(store).unity);
+      ownedReset();
+      render();
+    });
     $('cards').append(el('p', { className: 'empty', textContent: 'ジョブと目標を選んで「セットを探す」を押すと、目標を満たす装備セットの候補を並べます。' }));
     // 数値を打った直後 (欄から出る前) にページを更新したり閉じたりしても、打った値を保存する。
     // 欄の値は、欄から出たときの change で条件に入るので、ページを離れる前にそれを起こす

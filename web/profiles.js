@@ -226,6 +226,26 @@
     }
   }
 
+  // ほかのタブ (やほかの画面) が保存し直したら、手元の store をその内容に入れ替えて、onChange を呼ぶ。
+  // 入れ替えないと、古い内容のまま次に保存したときに、ほかのタブで変えた設定を巻き戻してしまう。
+  // 「戻る」で前の画面がそのまま出てきたとき (画面が保存から作り直されないとき) も、同じように入れ替える
+  function watch(win, storage, store, onChange) {
+    let last = null;
+    try { last = storage.getItem(STORAGE); } catch { /* 読めなければ、比べずに入れ替える */ }
+    const refresh = () => {
+      let now = null;
+      try { now = storage.getItem(STORAGE); } catch { return; }
+      if (now === last || now === JSON.stringify(store)) { last = now; return; }
+      last = now;
+      const fresh = load(storage, null);
+      for (const key of Object.keys(store)) delete store[key];
+      Object.assign(store, fresh);
+      onChange();
+    };
+    win.addEventListener('storage', (event) => { if (event.key === STORAGE || event.key === null) refresh(); });
+    win.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
+  }
+
   // 選んでいるキャラクターと、そのキャラクターで選んでいる装備の範囲の設定
   const character = (store) => store.chars.find((c) => c.id === store.activeChar);
   const active = (store) => {
@@ -284,7 +304,7 @@
     });
   }
 
-  const api = { STORAGE, ODYSSEY, GAEA, BOOSTS, defaultWeights, weightType, JOB_SETS, MAX_JP, create, normalize, createCharacter, load, save, character, active, copyProfile, contentSetting, jobSetting, sharedLevel, supportLevel, allow, newId };
+  const api = { STORAGE, ODYSSEY, GAEA, BOOSTS, defaultWeights, weightType, JOB_SETS, MAX_JP, create, normalize, createCharacter, load, save, watch, character, active, copyProfile, contentSetting, jobSetting, sharedLevel, supportLevel, allow, newId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VanaProfiles = api;
 })(typeof window !== 'undefined' ? window : globalThis);
