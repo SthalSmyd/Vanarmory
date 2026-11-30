@@ -139,6 +139,7 @@
     });
     $('solve').addEventListener('click', run);
     $('fixed-view').addEventListener('click', () => {
+      if (!app.leaveDraft()) return;
       ui.viewing = ui.viewing === 'fixed' ? null : 'fixed';
       renderFixedView();
       renderSaved();

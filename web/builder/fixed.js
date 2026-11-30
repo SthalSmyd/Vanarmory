@@ -8,12 +8,14 @@
 
   // ---- 左: 固定する装備と、使う装備の範囲 ----
 
-  function findItems(slot, query) {
+  // job を渡すと、いまのジョブではなく、そのジョブで装備できるものを探す (保存したセットを変えるとき)
+  function findItems(slot, query, job) {
     const q = fold(query.trim());
+    const fits = job ? (i) => Math.floor(i.jobs / 2 ** job) % 2 === 1 : usable;
     // 持っている装備を実物のオーグメントで計算するときは、その候補も探す (持っているものを先に出す)
     const own = ownedMode();
     const all = own && own.augs ? own.mine.items.concat(data.items) : data.items;
-    const found = all.filter((i) => i.slots & slot.mask && usable(i) && (!IL119_ONLY.has(slot.id) || i.il === 119) && i.names.includes(q));
+    const found = all.filter((i) => i.slots & slot.mask && fits(i) && (!IL119_ONLY.has(slot.id) || i.il === 119) && i.names.includes(q));
     // 同じ名前の段階違いは、強いほう (Ｄ の大きいほう) を先に出す
     const damage = (item) => Number(/Ｄ(\d+)/.exec(item.desc)?.[1] ?? 0);
     found.sort((a, b) => (b.owned ? 1 : 0) - (a.owned ? 1 : 0) || b.il - a.il || b.lv - a.lv || a.ja.localeCompare(b.ja, 'ja') || damage(b) - damage(a) || (b.rp || 0) - (a.rp || 0));
@@ -317,5 +319,5 @@
     editor.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }
 
-  Object.assign(app, { ACCESSORIES, applyPins, ARMOR, capeEditor, capeRegister, cell, dropPins, fix, isPinned, placeEditor, renderSide, setFixed, wantedKeys, WEAPONS });
+  Object.assign(app, { ACCESSORIES, applyPins, ARMOR, capeEditor, capeRegister, cell, dropPins, findItems, fix, isPinned, placeEditor, renderSide, setFixed, wantedKeys, WEAPONS });
 })(window.VanaBuilder);

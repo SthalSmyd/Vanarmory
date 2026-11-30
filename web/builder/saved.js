@@ -3,8 +3,8 @@
   'use strict';
 
   const {
-    $, ACCESSORIES, applyPins, ATTACK_KEYS, attackTiles, CATEGORY_ORDER, categoryOf, cell, changed, combatValues, COMPARE_MAX, contextFor, currentWho,
-    data, db, dropPins, effectiveGoal, el, fixedEquip, getItem, listedOrder, nameOf, number, outsideFor, P, SHEET_KEYS, sheetValues, shortName,
+    $, ACCESSORIES, applyPins, ATTACK_KEYS, attackTiles, BARE, capeEditor, capeId, CATEGORY_ORDER, categoryOf, cell, changed, combatValues, COMPARE_MAX, contextFor, currentWho,
+    data, db, dropPins, effectiveGoal, el, findItems, fixedEquip, getItem, isCapeName, listedOrder, makeCape, myCapes, nameOf, NO_PICKS, number, outsideFor, P, SHEET_KEYS, sheetValues, shortName,
     showValue, signed, SLOTS, state, statSheet, statsPanel, store, TP_KINDS, tpBoxes, tpValues, ui, valueAt, WEAPONS, withBare } = app;
 
   let compareMode = 'diff'; // 'diff' = 違うところだけ、'all' = すべて
@@ -13,7 +13,8 @@
   const savedSets = () => P.character(store).sets;
 
   // 比較や保存の対象を、計算できる形にする。key が 'c0' なら候補、's…' なら保存したセット
-  function entryOf(key) {
+  // ids を渡すと、保存したセットの装備の代わりに、その装備で計算する (変えている途中の中身)
+  function entryOf(key, ids) {
     if (key.startsWith('c')) {
       const index = Number(key.slice(1));
       const set = ui.lastResult && ui.lastResult.result.sets[index];
@@ -23,7 +24,7 @@
     const saved = savedSets().find((x) => x.id === key);
     if (!saved) return null;
     let equip = {};
-    for (const [slot, id] of Object.entries(saved.equip)) {
+    for (const [slot, id] of Object.entries(ids || saved.equip)) {
       const item = getItem(id);
       if (item) equip[slot] = item;
     }
@@ -96,6 +97,7 @@
       button.addEventListener('click', () => {
         if (!confirm(`保存したセット「${saved.name}」を、この装備で上書きします。元の中身には戻せません。`)) return;
         overwriteSet(saved, who, equip);
+        if (ui.draft && ui.draft.id === saved.id) ui.draft = null;
         done(saved.id, `「${saved.name}」を上書きしました。`);
       });
       rows.push(el('div', { className: 'save-row' },
@@ -151,7 +153,7 @@
 
   function renderCompare() {
     const box = $('compare');
-    const entries = ui.compare.map(entryOf).filter(Boolean);
+    const entries = ui.compare.map((key) => entryOf(key)).filter(Boolean);
     ui.compare = entries.map((e) => e.key); // 消えたもの (削除したセットなど) は外す
     box.hidden = entries.length < 2;
     box.replaceChildren();
@@ -236,8 +238,17 @@
   // 左の欄で開く、セットのステータス。目標への届き具合 (いま画面で選んでいる目標と比べる)、基本ステータス、
   // 「見る」のカードの中身。候補のカードと同じ並び (目標への届き具合、基本ステータスと装備欄、攻撃・命中と TP、すべてのステータス)
   let viewSlot = null; // 「見る」のカードで説明を開いているマス
-  function setView(entry) {
+  // edit は、保存したセットを変えるときだけ渡す: { saved, draft (変えている途中の装備)、before (変える前の計算) }
+  function setView(entry, edit) {
     const { set, context, base } = entry;
+    const before = edit && draftCount() ? edit.before : null;
+    // 変える前との差。良くなれば緑、悪くなれば赤
+    const delta = (stat, value, down) => {
+      if (!before) return null;
+      const d = Math.round((value - valueAt(before.set, stat, before.context)) * 100) / 100;
+      if (!d) return null;
+      return el('span', { className: 'delta ' + ((down ? d < 0 : d > 0) ? 'up' : 'down'), textContent: (d > 0 ? '+' : '−') + Math.abs(d) + (stat.u || '') });
+    };
     const columns = state.targets.filter((t) => t.goal != null && t.goal !== 0).map((t) => ({ stat: db.statByKey.get(t.k), goal: effectiveGoal(db.statByKey.get(t.k), t.goal) }));
     for (const m of state.objective === 'max' ? state.maximize.filter((x) => x.weight > 0) : []) {
       const stat = db.statByKey.get(m.k);
@@ -248,12 +259,12 @@
       const value = valueAt(set, c.stat, context);
       const shown = el('b', { textContent: showValue(c.stat, value) });
       if (c.goal == null) {
-        checks.append(el('span', { className: 'chk grow', title: '伸ばすステータス' }, c.stat.k + ' ', shown));
+        checks.append(el('span', { className: 'chk grow', title: '伸ばすステータス' }, c.stat.k + ' ', shown, delta(c.stat, value, !!c.stat.neg)));
         continue;
       }
       const ok = c.goal < 0 ? value <= c.goal : value >= c.goal;
       checks.append(el('span', { className: 'chk' + (ok ? '' : ' short') }, c.stat.k + ' ', shown, el('span', { textContent: '/ ' + showValue(c.stat, c.goal) }),
-        ok ? null : el('span', { textContent: `あと ${Math.abs(Math.round((c.goal - value) * 100) / 100)}${c.stat.u || ''}` })));
+        ok ? null : el('span', { textContent: `あと ${Math.abs(Math.round((c.goal - value) * 100) / 100)}${c.stat.u || ''}` }), delta(c.stat, value, c.goal < 0)));
     }
     const req = { base, fixed: {} };
     // 装備欄は候補と同じマス。押すと、その装備の説明を下に出す
@@ -265,7 +276,15 @@
         return v ? shortName(c.stat.k) + signed(v) : '';
       }).filter(Boolean).join(' ') : '';
       const c = cell(slot, item, { gain, selected: viewSlot === slot.id, empty: slot.weapon ? '未設定' : '' });
-      if (item) c.addEventListener('click', () => {
+      if (edit && (edit.draft[slot.id] || null) !== (edit.saved.equip[slot.id] || null)) {
+        const was = getItem(edit.saved.equip[slot.id]);
+        c.classList.add('changed');
+        c.classList.remove('blank');
+        if (!item && !slot.weapon) c.append(el('div', { className: 'name', textContent: '(外した)' }));
+        c.append(el('div', { className: 'was', textContent: was ? nameOf(was) : '(空)' }));
+      }
+      if (!item && edit) c.title = '押すと、この部位に装備を入れられる';
+      if (item || edit) c.addEventListener('click', () => {
         viewSlot = viewSlot === slot.id ? null : slot.id;
         renderFixedView();
       });
@@ -273,15 +292,18 @@
     }
     const slot = SLOTS.find((x) => x.id === viewSlot);
     const item = slot && set.equip[slot.id];
-    const detail = item ? el('div', { className: 'detail' }, el('div', null,
-      el('div', { className: 'title' }, `${slot.ja}: ${nameOf(item)}`, window.VanaSearch.wikiLink(item), el('span', { className: 'en', textContent: item.en })),
-      el('pre', { textContent: item.desc }),
-      item.aug ? el('div', { className: 'aug', textContent: 'オーグメント: ' + item.aug.replace(/\s+/g, ' ') }) : null,
-      item.manual ? el('div', { className: 'aug', textContent: '手入力のオーグメント: ' + item.manual }) : null,
-      item.bareOn ? el('div', { className: 'aug', textContent: '「素手:」の分を合計に入れています' }) : null)) : null;
+    const detail = slot && (item || edit) ? el('div', { className: 'detail' }, el('div', null,
+      item ? el('div', { className: 'title' }, `${slot.ja}: ${nameOf(item)}`, window.VanaSearch.wikiLink(item), el('span', { className: 'en', textContent: item.en }))
+        : el('div', { className: 'title', textContent: `${slot.ja}: (空)` }),
+      item ? el('pre', { textContent: item.desc }) : null,
+      item && item.aug ? el('div', { className: 'aug', textContent: 'オーグメント: ' + item.aug.replace(/\s+/g, ' ') }) : null,
+      item && item.manual ? el('div', { className: 'aug', textContent: '手入力のオーグメント: ' + item.manual }) : null,
+      item && item.bareOn ? el('div', { className: 'aug', textContent: '「素手:」の分を合計に入れています' }) : null,
+      edit ? swapBox(slot, edit) : null)) : null;
     const bonus = set.bonuses.map((b) => `${data.sets[b.index].label} ${b.count} 部位`).join('、');
     const tp = tpBoxes(set, context);
     return [
+      edit && draftCount() ? draftBar(edit.saved) : null,
       columns.length ? checks : null,
       bonus ? el('div', { className: 'bonus', textContent: `セット効果: ${bonus} (合計に含む)` }) : null,
       el('div', { className: 'top' }, statSheet(set, context), grid),
@@ -289,6 +311,122 @@
       el('div', { className: 'combat' + (tp ? ' with-tp' : '') }, attackTiles(set, req, context), tp),
       statsPanel(set, req, new Set(columns.map((c) => c.stat.i))),
     ];
+  }
+
+  // ---- 保存したセットを、「見る」のカードで変える ----
+  // 変えた中身は ui.draft に持ち、「保存」を押すまでセットには書かない (一覧・比較・ダメージの画面は元のまま)
+  const draftOf = (saved) => {
+    if (!ui.draft || ui.draft.id !== saved.id) ui.draft = { id: saved.id, equip: Object.assign({}, saved.equip) };
+    return ui.draft.equip;
+  };
+  // 変えた部位の数
+  function draftCount() {
+    const saved = ui.draft && savedSets().find((x) => x.id === ui.draft.id);
+    if (!saved) return 0;
+    return SLOTS.filter((slot) => (ui.draft.equip[slot.id] || null) !== (saved.equip[slot.id] || null)).length;
+  }
+  // 変えている途中のものを捨ててよいか。捨てないときは false
+  function leaveDraft() {
+    if (draftCount() && !confirm('セットの変更を、まだ保存していません。変更を捨てますか？')) return false;
+    ui.draft = null;
+    return true;
+  }
+  // 部位に装備を入れる (id が無ければ外す)
+  function swap(saved, slotId, id) {
+    const equip = draftOf(saved);
+    const item = getItem(id);
+    if (id != null && !item) return;
+    if (item) {
+      for (const [other, otherId] of Object.entries(equip)) {
+        if (other === slotId) continue;
+        // 耳・指で、もう片方と同じ装備を選んだら、左右を入れ替える
+        if (otherId === id) {
+          if (equip[slotId]) equip[other] = equip[slotId];
+          else delete equip[other];
+        } else if (item.only != null && getItem(otherId)?.only === item.only) delete equip[other]; // 同時に持てない装備は外す
+      }
+      equip[slotId] = id;
+      if (slotId === 'main' && item === BARE) delete equip.sub;
+    } else delete equip[slotId];
+    renderFixedView();
+  }
+  // 説明の下の、入れ替える欄
+  function swapBox(slot, edit) {
+    const { saved } = edit;
+    const job = saved.who.job;
+    const now = edit.draft[slot.id];
+    const input = el('input', { type: 'search', autocomplete: 'off', placeholder: (now ? '入れ替える' : '入れる') + '装備の名前 (日本語・英語)' });
+    const list = el('ul');
+    list.hidden = true;
+    const draw = () => {
+      list.replaceChildren();
+      list.hidden = !input.value.trim();
+      if (list.hidden) return;
+      const found = findItems(slot, input.value, job);
+      if (!found.length) list.append(el('li', { textContent: '見つかりません' }));
+      for (const i of found) {
+        const li = el('li', { className: i.id === now ? 'now' : '' },
+          el('span', null, nameOf(i), i.owned ? el('span', { className: 'own', textContent: '持っている' }) : null,
+            el('span', { className: 'sub', textContent: i.desc.replace(/\s+/g, ' ').slice(0, 60) }),
+            i.aug ? el('span', { className: 'sub plus', textContent: '＋ ' + i.aug.replace(/\s+/g, ' ').slice(0, 60) }) : null),
+          el('span', { className: 'lv' }, i.il ? 'IL' + i.il : 'Lv' + i.lv, window.VanaSearch.wikiLink(i)));
+        li.addEventListener('click', () => {
+          // ジョブマントを名前で選んだときは、何も付けていない構成にする (下の欄で項目を選べる)
+          const capeJob = isCapeName(i) ? Number(Object.keys(data.capes.names).find((j) => data.capes.names[j] === i.ja)) : 0;
+          swap(saved, slot.id, capeJob ? capeId(capeJob, NO_PICKS()) : i.id);
+        });
+        list.append(li);
+      }
+    };
+    input.addEventListener('input', draw);
+    const row = el('div', { className: 'swap-row' }, input);
+    if (now) {
+      const off = el('button', { type: 'button', className: 'copy', textContent: '外す' });
+      off.addEventListener('click', () => swap(saved, slot.id, null));
+      row.append(off);
+    }
+    if (slot.id === 'main' && getItem(now) !== BARE) {
+      const bare = el('button', { type: 'button', className: 'copy', textContent: '素手にする', title: '武器を持たない。サブも空になる' });
+      bare.addEventListener('click', () => swap(saved, 'main', 'bare'));
+      row.append(bare);
+    }
+    const box = el('div', { className: 'swap' }, row, list);
+    if (slot.id === 'back') {
+      const item = getItem(now);
+      if (item && item.group === 'cape') box.append(capeEditor(item, (picks) => swap(saved, 'back', capeId(item.capeJob, picks))));
+      const mine = myCapes(job);
+      if (mine.length) {
+        box.append(el('div', { className: 'cape-list' }, el('span', { className: 'hint', textContent: '登録したマント' }), ...mine.map((c) => {
+          const id = capeId(c.job, c.picks);
+          const b = el('button', { type: 'button', className: 'chip' + (now === id ? ' on' : ''), textContent: c.name, title: makeCape(c.job, c.picks)?.aug || '' });
+          b.addEventListener('click', () => swap(saved, 'back', id));
+          return b;
+        })));
+      }
+    }
+    return box;
+  }
+  // 変更中の帯: 保存 (上書き)、別の名前で保存、元に戻す
+  function draftBar(saved) {
+    const after = (text) => { ui.draft = null; changed(); renderCompare(); renderFixedView(); $('status').textContent = text; };
+    const save = el('button', { type: 'button', className: 'main', textContent: '保存', title: `「${saved.name}」を、この中身で上書きする` });
+    save.addEventListener('click', () => {
+      saved.equip = Object.assign({}, ui.draft.equip);
+      after(`「${saved.name}」を保存しました。`);
+    });
+    const copy = el('button', { type: 'button', textContent: '別の名前で保存', title: '新しいセットとして保存する。元のセットはそのまま残る' });
+    copy.addEventListener('click', () => {
+      const name = (prompt('新しいセットの名前', saved.name + ' 2') || '').trim();
+      if (!name) return;
+      const id = 's' + P.newId();
+      savedSets().push({ id, name, who: whoOf(saved.who), equip: Object.assign({}, ui.draft.equip) });
+      ui.viewing = id;
+      after(`「${name}」を保存しました。`);
+    });
+    const undo = el('button', { type: 'button', textContent: '元に戻す' });
+    undo.addEventListener('click', () => { ui.draft = null; renderFixedView(); });
+    return el('div', { className: 'edit-bar' }, el('span', null, el('b', { textContent: `${draftCount()} 部位` }), 'を変更中 (まだ保存していません)'),
+      el('span', { className: 'grow' }), save, copy, undo);
   }
 
   // 固定中の装備のステータス (固定する装備の枠の下に開く)
@@ -306,6 +444,9 @@
     let entry = null;
     let name = '';
     let meta = '';
+    let edit = null;
+    // 見ているセットが変わったら、変えている途中のものは持たない (捨ててよいかは、切り替える前に聞いてある)
+    if (ui.draft && ui.draft.id !== ui.viewing) ui.draft = null;
     if (ui.viewing === 'fixed') {
       const who = currentWho();
       const base = outsideFor(who).base;
@@ -313,16 +454,27 @@
       name = '固定中の装備';
       meta = whoText(who);
     } else if (ui.viewing) {
-      entry = entryOf(ui.viewing);
-      if (entry) { name = entry.label; meta = whoText(entry.who); }
+      const before = entryOf(ui.viewing);
+      if (before) {
+        const draft = draftOf(before.saved);
+        entry = draftCount() ? entryOf(ui.viewing, draft) : before;
+        edit = { saved: before.saved, draft, before };
+        name = entry.label;
+        meta = whoText(entry.who);
+      }
     }
     if (!entry) return;
-    const tag = el('span', { className: 'view-tag', textContent: ui.viewing === 'fixed' ? '固定中' : '保存したセット' });
+    const tag = el('span', { className: 'view-tag', textContent: ui.viewing === 'fixed' ? '固定中' : draftCount() ? '変更中' : '保存したセット' });
     const close = el('button', { type: 'button', className: 'copy', textContent: '閉じる' });
-    close.addEventListener('click', () => { ui.viewing = null; renderFixedView(); renderSaved(); });
+    close.addEventListener('click', () => {
+      if (!leaveDraft()) return;
+      ui.viewing = null;
+      renderFixedView();
+      renderSaved();
+    });
     ui.viewCard = el('div', { className: 'card view-card' },
       el('div', { className: 'card-head' }, tag, el('h3', { textContent: name }), el('span', { className: 'used', textContent: meta }), close),
-      ...setView(entry));
+      ...setView(entry, edit));
     $('cards').prepend(ui.viewCard);
   }
 
@@ -391,6 +543,7 @@
       const open = ui.viewing === saved.id;
       const view = el('button', { type: 'button', className: 'small view' + (open ? ' on' : ''), textContent: open ? '閉じる' : '見る', title: 'このセットの合計・攻撃や命中・TP と、装備の説明を見る (保存したときのジョブ・サポ・食事で計算)' });
       view.addEventListener('click', () => {
+        if (!leaveDraft()) return;
         ui.viewing = open ? null : saved.id;
         renderFixedView();
         renderSaved();
@@ -412,6 +565,7 @@
       remove.addEventListener('click', () => {
         if (!confirm(`保存したセット「${saved.name}」を削除します。元に戻せません。`)) return;
         P.character(store).sets = savedSets().filter((x) => x !== saved);
+        if (ui.draft && ui.draft.id === saved.id) ui.draft = null;
         ui.compare = ui.compare.filter((k) => k !== saved.id);
         changed();
         renderCompare();
@@ -426,5 +580,5 @@
     if (!savedSets().length) box.append(el('p', { className: 'hint', textContent: 'まだありません。' }));
   }
 
-  Object.assign(app, { renderCompare, renderFixedSave, renderFixedView, renderSaved, saveBoxFor, toggleCompare });
+  Object.assign(app, { leaveDraft, renderCompare, renderFixedSave, renderFixedView, renderSaved, saveBoxFor, toggleCompare });
 })(window.VanaBuilder);

@@ -338,3 +338,26 @@ table.cmp { border-collapse: collapse; font-size: 13px; font-variant-numeric: ta
 /* 「見る」のカード: 右の候補の欄のいちばん上 */
 .view-card { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--panel-bg)); }
 .view-tag { align-self: center; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
+
+/* 保存したセットを「見る」のカードで変える */
+.swap { margin-top: 8px; display: grid; gap: 6px; }
+.swap-row { display: flex; gap: 6px; align-items: center; }
+.swap-row input { flex: 1; min-width: 0; background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.swap-row button { white-space: nowrap; }
+.swap ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.swap li { padding: 4px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.swap li:hover { background: var(--accent-bg); }
+.swap li.now { background: var(--fixed-bg); }
+.swap li .sub { display: block; color: var(--muted); font-size: 11px; }
+.swap li .sub.plus { color: var(--ok); }
+.swap li .lv { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.swap li .own { margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; color: var(--muted); }
+.cell.changed { box-shadow: inset 3px 0 0 var(--accent); }
+.cell .was { font-size: 10px; color: var(--muted); text-decoration: line-through; }
+.chk .delta { font-size: 11px; font-weight: 700; }
+.chk .delta.up { color: var(--ok); }
+.chk .delta.down { color: var(--bad); }
+.edit-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 18%, transparent); font-size: 13px; }
+.edit-bar .grow { flex: 1; }
+.edit-bar button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 14px; font-size: 13px; }
+.edit-bar button.main { background: var(--accent); color: #fff; border-color: transparent; font-weight: 700; }

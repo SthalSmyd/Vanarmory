@@ -91,6 +91,7 @@
       : profile();
     const inRange = (item) => {
       if (!own) return P.allow(range, item, data.contents);
+      if (item.group === 'cape') return true; // 登録した・作ったマント。候補に入れるかどうかは、下の back で決めてある
       if (item.owned) return own.augs;
       const mine = own.mine.baseIds.has(baseOf(item));
       if (mine && own.augs) return false;
@@ -119,10 +120,14 @@
     };
     const otherForm = (item) => (item.owned ? excludedPlain : excludedOwn).has(baseOf(item)) || (!!own && sameAsFixed(item));
     const allow = (item) => (item.group === 'cape' || eligible(item)) && inRange(item) && !(state.avoidMinus && hasMinus(item)) && !otherForm(item);
-    // 背: 持っているジョブマントを実物で計算するとき、または持っている装備だけのときは、マントの構成を作らない
+    // 背: 持っているジョブマントを実物で計算するとき、または持っている装備だけのときは、マントの構成を作らない (登録したマントは使う)
     const capePlain = data.items.find((i) => i.ja === data.capes.names[state.job] && !i.rank);
     const realCape = !!own && (own.only || (own.augs && !!capePlain && own.mine.baseIds.has(capePlain.id)));
-    const back = !profile().cape || (realCape && own.augs) ? [] : fitting.length && !generate ? fitting : fitting.concat(capeVariants(state.job, wanted));
+    // 登録したマントは「持っているマント」なので、そのときも候補に入れる。持っている実物と中身が同じものは、実物のほうを使う
+    const sameStats = (a, b) => a.m.size === b.m.size && [...a.m].every(([i, v]) => b.m.get(i) === v);
+    const realCapes = own && own.augs && capePlain ? own.mine.items.filter((i) => baseOf(i) === capePlain.id) : [];
+    const registeredOnly = fitting.filter((cape) => !realCapes.some((real) => sameStats(real, cape)));
+    const back = !profile().cape ? [] : realCape ? registeredOnly : fitting.length && !generate ? fitting : fitting.concat(capeVariants(state.job, wanted));
     const extra = back.length ? { back } : {};
     if (own && own.augs) for (const slot of SLOT_LIST) extra[slot.id] = (extra[slot.id] || []).concat(own.mine.items);
     return {
@@ -188,7 +193,7 @@
       : state.targets.filter((t) => t.goal && db.statByKey.get(t.k).total).map((t) => totalTarget(db.statByKey.get(t.k), t.goal).error).find(Boolean) || '';
     if (problem) {
       // 目標が無くても、固定した装備があれば、そのままカードで出す
-      if (state.job && Object.keys(fixedEquip()).length && /目標のステータス/.test(problem)) {
+      if (state.job && Object.keys(fixedEquip()).length && /目標のステータス/.test(problem) && app.leaveDraft()) {
         ui.viewing = 'fixed';
         app.renderFixedView();
         app.renderSaved();

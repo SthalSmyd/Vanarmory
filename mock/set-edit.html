@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vanarmory — 保存したセットを変えるモック</title>
+<link rel="stylesheet" href="../web/theme.css">
+<link rel="stylesheet" href="../web/builder.css">
+<style>
+body { padding: 0 0 40px; }
+.mock-note { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--muted); background: var(--sunken); border-bottom: 1px dashed var(--line); }
+h2.sec { font-size: 15px; margin: 26px 16px 2px; }
+p.note { font-size: 12px; color: var(--muted); margin: 0 16px 8px; max-width: 1000px; }
+.wrap { margin: 0 16px; max-width: 900px; }
+.n { display: inline-block; min-width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff); font-size: 11px; font-weight: 700; margin-right: 4px; vertical-align: 1px; }
+/* ここから下が、足す見た目 */
+.swap { margin-top: 8px; display: grid; gap: 6px; }
+.swap-row { display: flex; gap: 6px; align-items: center; }
+.swap-row input { flex: 1; min-width: 0; }
+.swap ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 220px; overflow: auto; background: var(--panel-bg); }
+.swap li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-top: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+.swap li:first-child { border-top: 0; }
+.swap li:hover { background: var(--sunken); }
+.swap li .sub { display: block; font-size: 11px; color: var(--muted); }
+.swap li .sub.plus { color: var(--accent); }
+.swap li .own { font-size: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; margin-left: 6px; color: var(--muted); }
+.swap li .lv { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.swap li.now { background: var(--fixed-bg); }
+.cell .was { font-size: 10px; color: var(--muted); text-decoration: line-through; }
+.cell.changed { box-shadow: inset 3px 0 0 var(--accent); }
+.chk .delta { font-size: 11px; font-weight: 700; margin-left: 4px; }
+.chk .delta.up { color: var(--good, #1a7f37); }
+.chk .delta.down { color: var(--bad, #c62828); }
+.edit-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 18%, var(--panel-bg)); font-size: 13px; }
+.edit-bar .grow { flex: 1; }
+.edit-bar button { border: 1px solid var(--line); background: var(--panel-bg); border-radius: 6px; padding: 4px 14px; font-size: 13px; }
+.edit-bar button.main { background: var(--accent); color: #fff; border-color: transparent; font-weight: 700; }
+</style>
+</head>
+<body>
+<p class="mock-note">モック (見た目だけ。押しても動きません)。丸数字が足すところ。保存したセットの「見る」で出るカードに足す</p>
+
+<h2 class="sec">1. マスを押す → 説明の下に「入れ替える」欄</h2>
+<p class="note">いまも、マスを押すとその装備の説明が出る。そこに <span class="n">1</span> 名前で探す欄と <span class="n">2</span>「外す」を足す。空のマスも押せて、探す欄だけが出る。武器も変えられる。</p>
+<div class="wrap">
+<div class="card view-card"><div class="card-head"><span class="view-tag">保存したセット</span><h3>暗 TP</h3><span class="used">暗黒騎士 99 / 侍 59・食事なし</span><button type="button" class="copy">閉じる</button></div>
+<div class="checks"><span class="chk">ストアTP <b>+52</b><span>/ +50</span></span><span class="chk">命中 (合計) <b>1,284</b><span>/ 1,250</span></span><span class="chk grow">ダブルアタック <b>+31%</b></span></div>
+<div class="top"><div class="grid">
+<div class="cell weapon"><div class="slot">メイン</div><div class="name">アポカリプス [IL119・Ｄ362]</div></div><div class="cell weapon"><div class="slot">サブ</div><div class="name">ウトゥグリップ</div></div><div class="cell weapon off"><div class="slot">レンジ</div><div class="name">未設定</div></div><div class="cell"><div class="slot">矢弾</div><div class="name">コイストボダー</div></div>
+<div class="cell"><div class="slot">頭</div><div class="name">フラマツッケット+2</div></div><div class="cell"><div class="slot">首</div><div class="name">暗黒の数珠+2</div></div><div class="cell"><div class="slot">耳1</div><div class="name">テロスピアス</div></div><div class="cell sel"><div class="slot">耳2</div><div class="name">デディションピアス</div><div class="gain">STP+8</div></div>
+<div class="cell"><div class="slot">胴</div><div class="name">サクパタブレスト</div></div><div class="cell"><div class="slot">両手</div><div class="name">サクパタガントレ</div></div><div class="cell"><div class="slot">指1</div><div class="name">ニックマドゥリング</div></div><div class="cell"><div class="slot">指2</div><div class="name">シーリチリング+1</div></div>
+<div class="cell"><div class="slot">背</div><div class="name">アンコウマント [TP用]</div></div><div class="cell"><div class="slot">腰</div><div class="name">イオスケハベルト+1</div></div><div class="cell"><div class="slot">両脚</div><div class="name">サクパタクウィス</div></div><div class="cell"><div class="slot">両足</div><div class="name">フラマガンビエラ+2</div></div>
+</div></div>
+<div class="detail"><div>
+  <div class="title">耳2: デディションピアス <span class="en">Dedition Earring</span></div>
+  <pre>命中-10 攻-10 ストアTP+8</pre>
+  <div class="swap">
+    <div class="swap-row"><input type="search" placeholder="入れ替える装備の名前 (日本語・英語)" value=""><span class="n">1</span><button type="button" class="copy"><span class="n">2</span>外す</button></div>
+  </div>
+</div></div>
+</div>
+</div>
+
+<h2 class="sec">2. 名前を打つ → 候補から選ぶ</h2>
+<p class="note">「固定する装備」で探すときと同じ並び: 持っている実物が先 (オーグメントごとに 1 行)、IL の高い順。そのセットのジョブで装備できるものだけ。<span class="n">3</span> いま入っている装備には色が付く。背は、登録したジョブマントのボタンと、項目を選び直す欄も出る (固定する装備の欄と同じ)。耳・指で、もう片方と同じ装備を選んだら、左右を入れ替える。</p>
+<div class="wrap">
+<div class="card view-card">
+<div class="detail"><div>
+  <div class="title">両手: サクパタガントレ <span class="en">Sakpata's Gauntlets</span></div>
+  <pre>防159 HP+91 … ダブルアタック+6% 被ダメージ-8%</pre>
+  <div class="aug">オーグメント: ランク25 …</div>
+  <div class="swap">
+    <div class="swap-row"><input type="search" value="がんとれ"><button type="button" class="copy">外す</button></div>
+    <ul>
+      <li class="now"><span>サクパタガントレ [R25]<span class="own">持っている</span><span class="sub">防159 HP+91 STR+24 DEX+35 … ダブルアタック+6%</span><span class="sub plus">＋ 命中+45 攻+45 被ダメージ-8%</span><span class="n">3</span></span><span class="lv">IL119</span></li>
+      <li><span>サクパタガントレ [R30]<span class="sub">防159 HP+91 STR+24 DEX+35 … ダブルアタック+6%</span><span class="sub plus">＋ 命中+55 攻+55 被ダメージ-8%</span></span><span class="lv">IL119</span></li>
+      <li><span>ＦＬガントレット+3<span class="own">持っている</span><span class="sub">防145 HP+… クリティカルヒット+…</span></span><span class="lv">IL119</span></li>
+      <li><span>ＩＧガントレット+4<span class="sub">防… 命中+… ダブルアタック+…</span></span><span class="lv">IL119</span></li>
+    </ul>
+  </div>
+</div></div>
+</div>
+</div>
+
+<h2 class="sec">3. 変えたあと → 元との差と、保存の帯</h2>
+<p class="note">1 つでも変えると <span class="n">4</span> 札が「変更中」になり、<span class="n">5</span> 変えたマスに印と元の装備の名前、<span class="n">6</span> 目標や伸ばす値に元との差 (良くなれば緑、悪くなれば赤) が出る。攻撃・命中・TP・すべてのステータスは、変えたあとの値に変わる。<span class="n">7</span> 帯の「保存」で元のセットに上書き、「別の名前で保存」で新しいセットにする (元は残る)、「元に戻す」で変える前に戻る。保存するまでは、左の一覧・比較・ダメージの画面は、元のままで計算する。変更中に「閉じる」やほかのセットの「見る」を押したら、捨ててよいか聞く。</p>
+<div class="wrap">
+<div class="card view-card"><div class="card-head"><span class="view-tag"><span class="n">4</span>変更中</span><h3>暗 TP</h3><span class="used">暗黒騎士 99 / 侍 59・食事なし</span><button type="button" class="copy">閉じる</button></div>
+<div class="edit-bar"><span><span class="n">7</span><b>2 部位</b>を変更中 (まだ保存していません)</span><span class="grow"></span><button type="button" class="main">保存</button><button type="button">別の名前で保存</button><button type="button">元に戻す</button></div>
+<div class="checks"><span class="chk">ストアTP <b>+49</b><span>/ +50</span><span>あと 1</span><span class="delta down"><span class="n">6</span>−3</span></span><span class="chk">命中 (合計) <b>1,304</b><span>/ 1,250</span><span class="delta up">+20</span></span><span class="chk grow">ダブルアタック <b>+34%</b><span class="delta up">+3%</span></span></div>
+<div class="top"><div class="grid">
+<div class="cell weapon"><div class="slot">メイン</div><div class="name">アポカリプス [IL119・Ｄ362]</div></div><div class="cell weapon"><div class="slot">サブ</div><div class="name">ウトゥグリップ</div></div><div class="cell weapon off"><div class="slot">レンジ</div><div class="name">未設定</div></div><div class="cell"><div class="slot">矢弾</div><div class="name">コイストボダー</div></div>
+<div class="cell"><div class="slot">頭</div><div class="name">フラマツッケット+2</div></div><div class="cell"><div class="slot">首</div><div class="name">暗黒の数珠+2</div></div><div class="cell"><div class="slot">耳1</div><div class="name">テロスピアス</div></div><div class="cell changed"><div class="slot">耳2</div><div class="name"><span class="n">5</span>ブルタルピアス</div><div class="was">デディションピアス</div></div>
+<div class="cell"><div class="slot">胴</div><div class="name">サクパタブレスト</div></div><div class="cell changed"><div class="slot">両手</div><div class="name">サクパタガントレ [R30]</div><div class="was">サクパタガントレ [R25]</div></div><div class="cell"><div class="slot">指1</div><div class="name">ニックマドゥリング</div></div><div class="cell"><div class="slot">指2</div><div class="name">シーリチリング+1</div></div>
+<div class="cell"><div class="slot">背</div><div class="name">アンコウマント [TP用]</div></div><div class="cell"><div class="slot">腰</div><div class="name">イオスケハベルト+1</div></div><div class="cell"><div class="slot">両脚</div><div class="name">サクパタクウィス</div></div><div class="cell"><div class="slot">両足</div><div class="name">フラマガンビエラ+2</div></div>
+</div></div>
+<p class="hint" style="margin:8px 0 0">(この下に、攻撃・命中、TP、すべてのステータスが、いままでどおり並ぶ)</p>
+</div>
+</div>
+</body>
+</html>
